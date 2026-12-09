@@ -4,15 +4,13 @@
 
 const UM_FLINT = [43.0126, -83.7125];
 
-// Optional: set this to your deployed Cloudflare Worker URL to bypass CORS.
-// Example: "https://trace-openmhz-proxy.your-name.workers.dev"
-// Leave empty to try direct (will usually fail due to CORS).
-const PROXY_URL = ""; // e.g. "https://trace-proxy.workers.dev"
+// Deployed Cloudflare Worker proxy, bypasses CORS for OpenMHz.
+const PROXY_URL = "https://trace-proxy.jamiahmcquiller.workers.dev";
 
 const POLL_INTERVAL_MS = 45000; // check for new calls every 45 seconds
 
 const OPENMHZ_SYSTEMS = [
-  { shortName: "mpscs81", name: "MPSCS Washtenaw County", lat: 42.28, lng: -83.74, note: "Ann Arbor / SE Michigan" },
+  { shortName: "mpscswc", name: "MPSCS Washtenaw County", lat: 42.28, lng: -83.74, note: "Ann Arbor / SE Michigan" },
   { shortName: "hocops", name: "Houghton County PoliceFireEMS", lat: 47.12, lng: -88.57, note: "Upper Peninsula" },
 ];
 
