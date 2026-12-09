@@ -64,6 +64,7 @@
       </div>
       <div class="flex gap-2">
         <button id="filterBtn" class="px-3 py-2 rounded-lg bg-[#2a323c] hover:bg-[#323a45] text-sm border border-[#687586]/30">Filters</button>
+        <button id="insightsBtn" class="px-3 py-2 rounded-lg bg-[#2a323c] hover:bg-[#323a45] text-sm border border-[#687586]/30">Insights</button>
         <button id="reportBtn" class="px-3 py-2 rounded-lg bg-[#B7E445] hover:bg-[#c5ed6a] text-[#20262E] text-sm font-medium">Report</button>
         <button id="settingsBtn" class="px-3 py-2 rounded-lg bg-[#2a323c] hover:bg-[#323a45] text-sm border border-[#687586]/30">Settings</button>
         <button id="logoutBtn" class="px-3 py-2 rounded-lg bg-[#2a323c] hover:bg-[#323a45] text-sm border border-[#687586]/30">Logout</button>
@@ -75,7 +76,11 @@
       <aside class="w-80 bg-[#20262E] border-r border-[#687586]/40 flex flex-col">
         <div class="p-4 border-b border-[#687586]/40">
           <h2 class="font-semibold">Recent Incidents</h2>
-          <p class="text-xs text-[#687586]">From public records & scanner-style feeds</p>
+          <p class="text-xs text-[#687586]">Activity log, newest first · From public records &amp; scanner-style feeds</p>
+          <div class="flex gap-2 mt-3">
+            <button id="feedRecentBtn" class="flex-1 px-2 py-1 rounded-lg bg-[#B7E445] text-[#20262E] text-xs font-medium">Recent</button>
+            <button id="feedLocalBtn" class="flex-1 px-2 py-1 rounded-lg bg-[#2a323c] text-[#F4F6F8] text-xs border border-[#687586]/30">Local (within 5 km)</button>
+          </div>
         </div>
         <div id="incidentList" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
       </aside>

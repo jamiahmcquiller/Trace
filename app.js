@@ -27,6 +27,33 @@ const SAMPLE_INCIDENTS = [
 
 const CRIME_TYPES = ["Shooting", "Robbery", "Assault", "Theft", "Vandalism", "Burglary", "Other"];
 
+// Risk rating: severity mapped to a word, not a separate assessment.
+function riskLabel(severity) {
+  return severity === "high" ? "High" : severity === "medium" ? "Medium" : "Low";
+}
+
+// Short structured summary, derived from the incident's own fields
+// only (type, time, duration, talkgroup, source). Not AI
+// summarisation and not verified: it restates dispatch data.
+function incidentSummary(inc) {
+  const time = new Date(inc.time).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const duration = typeof inc.durationSeconds === "number" ? ` Call lasted ${inc.durationSeconds}s.` : "";
+  const talkgroup = inc.talkgroup ? ` Talkgroup ${inc.talkgroup}.` : "";
+  return `${inc.type} reported ${time}.${duration}${talkgroup} Source: ${inc.source}. Locations are approximate.`;
+}
+
+// Original dispatch audio URL for an OpenMHz call, or undefined
+// when the API did not provide one. Never invent a URL from a
+// filename alone.
+function audioUrlForCall(call) {
+  const url = call.url || call.URL;
+  return typeof url === "string" && url.startsWith("http") ? url : undefined;
+}
+
+// Activity log view: "recent" (all, newest first) or "local"
+// (within 5 km of the current centre, newest first).
+let feedView = "recent";
+
 let map, markers = [], activeFilters = new Set(CRIME_TYPES), user = null;
 let currentCenter = UM_FLINT;
 let incidents = [...SAMPLE_INCIDENTS];
@@ -58,6 +85,19 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("reportBtn").addEventListener("click", openReportModal);
+  document.getElementById("insightsBtn").addEventListener("click", openInsightsModal);
+  document.getElementById("feedRecentBtn").addEventListener("click", () => {
+    feedView = "recent";
+    document.getElementById("feedRecentBtn").classList.add("bg-[#B7E445]", "text-[#20262E]");
+    document.getElementById("feedLocalBtn").classList.remove("bg-[#B7E445]", "text-[#20262E]");
+    renderIncidents();
+  });
+  document.getElementById("feedLocalBtn").addEventListener("click", () => {
+    feedView = "local";
+    document.getElementById("feedLocalBtn").classList.add("bg-[#B7E445]", "text-[#20262E]");
+    document.getElementById("feedRecentBtn").classList.remove("bg-[#B7E445]", "text-[#20262E]");
+    renderIncidents();
+  });
   document.getElementById("settingsBtn").addEventListener("click", openSettingsModal);
   document.getElementById("modalClose").addEventListener("click", () => {
     document.getElementById("modal").classList.add("hidden");
@@ -182,7 +222,10 @@ function addMarker(inc) {
 function renderIncidents() {
   const list = document.getElementById("incidentList");
   list.innerHTML = "";
-  const filtered = incidents.filter(i => activeFilters.has(i.type));
+  let filtered = incidents.filter(i => activeFilters.has(i.type));
+  if (feedView === "local") {
+    filtered = filtered.filter(i => haversineKm(currentCenter[0], currentCenter[1], i.lat, i.lng) <= 5);
+  }
   filtered.sort((a, b) => new Date(b.time) - new Date(a.time));
 
   filtered.forEach(inc => {
@@ -194,7 +237,8 @@ function renderIncidents() {
         <span class="text-xs text-[#687586]">${new Date(inc.time).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
       </div>
       <p class="text-xs text-[#F4F6F8]/80 mt-1 line-clamp-2">${inc.description}</p>
-      <p class="text-xs text-[#687586] mt-1">${inc.source}</p>
+      <p class="text-xs text-[#687586] mt-1">${incidentSummary(inc)}</p>
+      <p class="text-xs text-[#687586] mt-1">${inc.source}${inc.audioUrl ? " • Audio" : ""} • Risk: ${riskLabel(inc.severity)}</p>
     `;
     el.onclick = () => {
       map.setView([inc.lat, inc.lng], 16);
@@ -229,12 +273,22 @@ function renderFilters() {
 function showDetails(id) {
   const inc = incidents.find(i => i.id === id);
   if (!inc) return;
+  const isLive = String(inc.id).startsWith("omhz-");
+  const audioHtml = inc.audioUrl
+    ? `<p class="text-sm mt-3"><strong>Original dispatch audio</strong></p>
+       <audio controls preload="none" src="${inc.audioUrl}" class="w-full mt-1"></audio>
+       <p class="text-xs text-[#687586]">Recording from the live scanner call, linked from OpenMHz.</p>`
+    : `<p class="text-xs mt-3 text-[#687586]">${isLive ? "Audio unavailable: OpenMHz did not provide a recording link for this call." : "Audio unavailable: sample incidents and user reports have no recording."}</p>`;
   document.getElementById("modalTitle").textContent = inc.type;
   document.getElementById("modalBody").innerHTML = `
     <p class="text-sm text-[#F4F6F8]/90 mb-2">${inc.description}</p>
+    <p class="text-xs text-[#F4F6F8]/90 mb-2">${incidentSummary(inc)}</p>
+    <p class="text-xs text-[#687586]">Summary derived from dispatch data (type, time, duration, source). Not verified, not AI summarisation.</p>
     <p class="text-xs"><strong>Time:</strong> ${new Date(inc.time).toLocaleString()}</p>
     <p class="text-xs"><strong>Location:</strong> Approximate (near current view)</p>
     <p class="text-xs"><strong>Source:</strong> ${inc.source}</p>
+    <p class="text-xs"><strong>Risk:</strong> ${riskLabel(inc.severity)} (${inc.severity})</p>
+    ${audioHtml}
     <p class="text-xs mt-2 text-[#687586]">Not an official report. Based on public scanner-style data (like Crime Radar). Verify with official sources. Locations are approximate because radio calls rarely include precise GPS.</p>
     <button class="mt-3 text-sm text-[#B7E445]" onclick="alert('Share feature simulated')">Share Alert</button>
   `;
@@ -281,6 +335,7 @@ async function loadOpenMHzCalls(isInitial = false) {
       const offsetLat = (Math.random() - 0.5) * 0.03;
       const offsetLng = (Math.random() - 0.5) * 0.03;
       const type = guessTypeFromTalkgroup(call.talkgroupNum || call.talkgroup || "");
+      const duration = call.len || call.duration;
       const newInc = {
         id,
         type,
@@ -290,6 +345,9 @@ async function loadOpenMHzCalls(isInitial = false) {
         description: buildCallDescription(call),
         source: `OpenMHz live (${activeSystem.shortName})`,
         severity: type === "Shooting" || type === "Robbery" ? "high" : "medium",
+        audioUrl: audioUrlForCall(call),
+        durationSeconds: typeof duration === "number" ? duration : undefined,
+        talkgroup: String(call.talkgroupNum || call.talkgroup || ""),
         rawCall: call // keep original metadata
       };
       incidents.unshift(newInc);
@@ -329,6 +387,29 @@ function guessTypeFromTalkgroup(tg) {
   if (t.includes("assault") || t.includes("fight") || t.includes("battery")) return "Assault";
   if (t.includes("fire") || t.includes("ems") || t.includes("medical")) return "Other";
   return "Other";
+}
+
+function openInsightsModal() {
+  const now = Date.now();
+  const last24h = incidents.filter(i => now - new Date(i.time).getTime() <= 24 * 60 * 60 * 1000).length;
+  const liveCount = incidents.filter(i => String(i.id).startsWith("omhz-")).length;
+  const counts = CRIME_TYPES.map(t => ({ type: t, count: incidents.filter(i => i.type === t).length }))
+    .sort((a, b) => b.count - a.count);
+  const mostCommon = counts[0] && counts[0].count ? `${counts[0].type} (${counts[0].count})` : "None yet";
+  const liveNote = liveCount > 0 ? "Live calls plus the sample set." : "Sample data, Nov 2026 (live feed off).";
+  document.getElementById("modalTitle").textContent = "City Insights";
+  document.getElementById("modalBody").innerHTML = `
+    <p class="text-xs text-[#687586] mb-3">Flint area, from the incidents loaded in this app. ${liveNote} Not official statistics.</p>
+    <p class="text-sm"><strong>Total incidents loaded:</strong> ${incidents.length}</p>
+    <p class="text-sm"><strong>In the last 24 hours:</strong> ${last24h}</p>
+    <p class="text-sm"><strong>Live calls:</strong> ${liveCount}</p>
+    <p class="text-sm"><strong>Most common type:</strong> ${mostCommon}</p>
+    <div class="mt-3 space-y-1">
+      ${counts.map(c => `<p class="text-xs flex justify-between"><span>${c.type}</span><span>${c.count}</span></p>`).join("")}
+    </div>
+    <p class="text-xs mt-3 text-[#687586]">Counts are from the data on this device only. Sample incidents are from Nov 2026 and are not current. Live calls are approximate: radio traffic rarely includes precise GPS, and many Genesee County talkgroups are encrypted, so coverage near Flint is sparse.</p>
+  `;
+  document.getElementById("modal").classList.remove("hidden");
 }
 
 function openReportModal() {
