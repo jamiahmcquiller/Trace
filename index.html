@@ -1,111 +1,146 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trace – Crime Awareness for Flint</title>
-  <meta name="description" content="Trace: Location-based crime awareness and public safety app inspired by CrimeRadar. Focused on University of Michigan-Flint and Genesee County.">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --graphite: #20262E;
-      --electric-lime: #B7E445;
-      --cloud-white: #F4F6F8;
-      --slate-gray: #687586;
-      --signal-amber: #F0A23A;
-    }
-    body { font-family: 'Inter', system-ui, sans-serif; background: var(--graphite); color: var(--cloud-white); }
-    #map { height: 100%; width: 100%; }
-    .leaflet-popup-content { margin: 8px 12px; }
-    .auth-screen { min-height: 100vh; background: linear-gradient(135deg, #20262E 0%, #2a323c 100%); }
-    .incident-card:hover { background: #2a323c; }
-    .logo { object-fit: contain; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRACE | Know what's happening around you</title>
+<meta name="description" content="TRACE is a mobile-first public safety awareness app. Real-time nearby incident notifications and emergency dispatch intelligence, in your pocket. Coming soon to the App Store and Google Play.">
+<style>
+:root{--graphite:#20262E;--lime:#B7E445;--white:#F4F6F8;--slate:#687586;--amber:#F0A23A}
+*{box-sizing:border-box}body{margin:0;background:var(--graphite);color:var(--white);font:16px/1.6 system-ui,-apple-system,sans-serif}
+a{color:inherit}header,main,footer{max-width:1200px;margin:auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;gap:20px;border-bottom:1px solid #46515e;flex-wrap:wrap}
+nav{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.brand{font-weight:800;letter-spacing:.18em;text-decoration:none;font-size:24px}.brand img{vertical-align:middle;margin-right:10px}
+.button{display:inline-block;background:var(--lime);color:var(--graphite);font-weight:700;padding:12px 20px;border-radius:8px;text-decoration:none;border:0;cursor:pointer}
+.button.ghost{background:transparent;color:var(--white);border:1px solid #687586}
+.eyebrow{color:var(--lime);font-size:12px;letter-spacing:.15em;font-weight:700}.muted{color:#bac4cf}
+.hero{padding:64px 0;display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:center}
+h1{font-size:clamp(44px,7vw,84px);line-height:1;letter-spacing:-.06em;margin:16px 0 24px}
+h2{font-size:clamp(28px,4vw,44px);letter-spacing:-.04em;line-height:1.1}
+.panel{background:#282f38;border:1px solid #46515e;border-radius:16px;padding:24px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.section{padding:48px 0;border-top:1px solid #46515e}
+.tag{display:inline-block;border:1px solid #687586;border-radius:20px;padding:5px 12px;font-size:12px}
+.store{display:inline-flex;flex-direction:column;align-items:flex-start;border:1px solid #687586;border-radius:12px;padding:10px 16px;margin:6px 12px 6px 0;color:#bac4cf}
+.store b{color:var(--white);font-size:18px}.store small{font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.phone{width:min(320px,90%);margin:auto;background:#171c22;border:1px solid #46515e;border-radius:36px;padding:14px}
+.phone .screen{background:#20262E;border-radius:24px;overflow:hidden}
+.phone .bar{display:flex;justify-content:space-between;padding:12px 16px;font-size:12px;color:#bac4cf}
+.phone .card{margin:10px 12px;background:#282f38;border:1px solid #46515e;border-radius:12px;padding:12px;font-size:13px}
+.phone .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #46515e;vertical-align:top}
+details{padding:16px 0;border-bottom:1px solid #46515e}summary{cursor:pointer;font-weight:600}
+input[type=email]{padding:12px;min-width:0;flex:1;background:#171c22;color:var(--white);border:1px solid #687586;border-radius:8px}
+form.waitlist{display:flex;gap:8px;flex-wrap:wrap;max-width:560px}
+footer{border-top:1px solid #46515e;color:#bac4cf;font-size:13px}
+a:focus-visible,summary:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:4px}
+@media(max-width:760px){.hero,.grid{grid-template-columns:1fr}.hero{padding:36px 0;gap:24px}header,main,footer{padding:18px}}
+</style>
 </head>
-<body class="bg-[#20262E] text-[#F4F6F8]">
-  <!-- Auth Screen -->
-  <div id="authScreen" class="auth-screen flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-[#20262E]/90 backdrop-blur rounded-2xl p-8 shadow-2xl border border-[#687586]/40">
-      <div class="text-center mb-8">
-        <img src="logo.jpg" alt="Trace Logo" class="inline-block w-20 h-20 mb-4 logo rounded-full">
-        <h1 class="text-3xl font-bold tracking-tight">Trace</h1>
-        <p class="text-[#687586] mt-1">Welcome back.</p>
-        <p class="text-sm text-[#687586]">Sign in to your Trace experience.</p>
-      </div>
-      <form id="loginForm" class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium mb-1 text-[#F4F6F8]">Email *</label>
-          <input type="email" id="email" placeholder="you@example.com" class="w-full px-4 py-3 rounded-lg bg-[#2a323c] border border-[#687586]/50 focus:border-[#B7E445] focus:outline-none text-[#F4F6F8]" required>
-        </div>
-        <div>
-          <label class="block text-sm font-medium mb-1 text-[#F4F6F8]">Password *</label>
-          <input type="password" id="password" placeholder="Enter your password" class="w-full px-4 py-3 rounded-lg bg-[#2a323c] border border-[#687586]/50 focus:border-[#B7E445] focus:outline-none text-[#F4F6F8]" required>
-        </div>
-        <button type="button" class="text-sm text-[#B7E445] hover:text-[#c5ed6a]">Forgot Password?</button>
-        <button type="submit" class="w-full bg-[#B7E445] hover:bg-[#c5ed6a] text-[#20262E] font-semibold py-3 rounded-lg transition">Sign In</button>
-      </form>
-      <p class="text-center text-sm text-[#687586] mt-6">New to Trace? <button id="showCreate" class="text-[#B7E445] hover:underline">Create Account</button></p>
-      <p class="text-center text-xs text-[#687586] mt-4">Prototype only · No real accounts are created.</p>
-    </div>
-  </div>
+<body>
+<header>
+<a class="brand" href="./"><img src="logo.svg" width="32" height="32" alt="">TRACE</a>
+<nav><a href="#features">Features</a><a href="#coverage">Coverage</a><a href="#about">About</a><a href="website/product.html">Product</a><a class="button" href="#waitlist">Join the waitlist</a></nav>
+</header>
+<main>
+<section class="hero">
+<div>
+<p class="eyebrow">YOUR WORLD. IN FOCUS.</p>
+<h1>Know what's happening around you.</h1>
+<p class="muted">Real-time public safety awareness, nearby incident notifications and emergency dispatch intelligence. All in your pocket.</p>
+<p>
+<span class="store"><small>Coming soon on the</small><b>App Store</b></span>
+<span class="store"><small>Coming soon on</small><b>Google Play</b></span>
+</p>
+<p class="muted">TRACE is a mobile app for iPhone and Android. There is no public web application. This website is the official marketing site.</p>
+<p><a class="button" href="#waitlist">Join the waitlist</a> <a class="button ghost" href="#features">See how it works</a></p>
+</div>
+<div class="phone" aria-label="Illustrative TRACE app preview, not a live application">
+<div class="screen">
+<div class="bar"><span>TRACE</span><span>Flint, MI</span></div>
+<svg viewBox="0 0 320 160" role="img" aria-label="Illustrative street map, not real incident data" style="width:100%;display:block"><g fill="none" stroke="#46515e" stroke-width="7"><path d="M0 40L320 120M0 110L320 20M80 0L130 160M240 0L200 160"/></g><circle cx="160" cy="80" r="36" fill="#B7E445" fill-opacity=".12" stroke="#B7E445" stroke-dasharray="5 5"/><circle cx="160" cy="80" r="7" fill="#B7E445"/><circle cx="210" cy="55" r="6" fill="#F0A23A"/><circle cx="110" cy="110" r="6" fill="#B7E445"/></svg>
+<div class="card"><span class="dot" style="background:#F0A23A"></span><strong>Nearby incident</strong><br><span class="muted">Illustrative preview. Not live data.</span></div>
+<div class="card"><span class="dot" style="background:#B7E445"></span><strong>Dispatch intelligence</strong><br><span class="muted">Summaries with source and time, when authorized feeds are connected.</span></div>
+<div class="card"><strong>Saved places</strong><br><span class="muted">Home, work, and school, with alerts for the areas you choose.</span></div>
+</div>
+</div>
+</section>
 
-  <!-- Main App -->
-  <div id="app" class="hidden h-screen flex flex-col">
-    <header class="bg-[#20262E] border-b border-[#687586]/40 px-4 py-3 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <img src="logo.svg" alt="Trace" class="w-10 h-10 logo rounded-full">
-        <div>
-          <h1 class="text-xl font-bold">Trace</h1>
-          <p class="text-xs text-[#687586]">Flint / UM-Flint • Genesee County</p>
-        </div>
-      </div>
-      <div class="flex gap-2">
-        <button id="filterBtn" class="px-3 py-2 rounded-lg bg-[#2a323c] hover:bg-[#323a45] text-sm border border-[#687586]/30">Filters</button>
-        <button id="insightsBtn" class="px-3 py-2 rounded-lg bg-[#2a323c] hover:bg-[#323a45] text-sm border border-[#687586]/30">Insights</button>
-        <button id="reportBtn" class="px-3 py-2 rounded-lg bg-[#B7E445] hover:bg-[#c5ed6a] text-[#20262E] text-sm font-medium">Report</button>
-        <button id="settingsBtn" class="px-3 py-2 rounded-lg bg-[#2a323c] hover:bg-[#323a45] text-sm border border-[#687586]/30">Settings</button>
-        <button id="logoutBtn" class="px-3 py-2 rounded-lg bg-[#2a323c] hover:bg-[#323a45] text-sm border border-[#687586]/30">Logout</button>
-      </div>
-    </header>
+<section class="section" id="features">
+<p class="eyebrow">THE APP</p>
+<h2>Awareness that moves with you.</h2>
+<div class="grid">
+<article class="panel"><h3>Nearby incidents</h3><p>See reported police, fire, medical, and traffic activity near you on a live map in the app, with filters by category, date, and distance.</p><span class="tag">In the app</span></article>
+<article class="panel"><h3>Dispatch intelligence</h3><p>Authorized dispatch audio, transcripts, and readable summaries, with uncertainty labels and privacy protections. Sensitive personal and tactical details are withheld.</p><span class="tag">In the app</span></article>
+<article class="panel"><h3>Instant awareness</h3><p>Push notifications for the places and categories you choose, saved locations, and family safety circles with consenting members.</p><span class="tag">In the app</span></article>
+</div>
+<p class="muted">TRACE is not an emergency service. In an emergency, call 911.</p>
+</section>
 
-    <div class="flex-1 flex overflow-hidden">
-      <!-- Sidebar -->
-      <aside class="w-80 bg-[#20262E] border-r border-[#687586]/40 flex flex-col">
-        <div class="p-4 border-b border-[#687586]/40">
-          <h2 class="font-semibold">Recent Incidents</h2>
-          <p class="text-xs text-[#687586]">Activity log, newest first · From public records &amp; scanner-style feeds</p>
-          <div class="flex gap-2 mt-3">
-            <button id="feedRecentBtn" class="flex-1 px-2 py-1 rounded-lg bg-[#B7E445] text-[#20262E] text-xs font-medium">Recent</button>
-            <button id="feedLocalBtn" class="flex-1 px-2 py-1 rounded-lg bg-[#2a323c] text-[#F4F6F8] text-xs border border-[#687586]/30">Local (within 5 km)</button>
-          </div>
-        </div>
-        <div id="incidentList" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
-      </aside>
+<section class="section" id="coverage">
+<p class="eyebrow">COVERAGE</p>
+<h2>Coverage depends on where you are.</h2>
+<p class="muted">TRACE follows you from place to place, and resolves coverage independently for each area. Missing coverage never means an area is safe or incident-free.</p>
+<table>
+<tr><th>Area</th><th>Status</th><th>What that means</th></tr>
+<tr><td>Flint, Michigan (Genesee County)</td><td>Pilot, limited</td><td>No public Genesee OpenMHz system. Fallback is Washtenaw County. Broadcastify application submitted Dec 10, 2026, approval pending.</td></tr>
+<tr><td>Ann Arbor / Washtenaw County</td><td>Available</td><td>OpenMHz system mpscswc, verified via the Cloudflare proxy in Dec 2026.</td></tr>
+<tr><td>Detroit, Michigan</td><td>Limited</td><td>No local verified feed recorded. Fallback is Washtenaw County.</td></tr>
+<tr><td>Chicago, Illinois</td><td>Not available</td><td>No verified provider recorded.</td></tr>
+<tr><td>Las Vegas, Nevada</td><td>Not available</td><td>No verified provider recorded.</td></tr>
+</table>
+<p class="muted">Full registry: <a href="docs/coverage.md">docs/coverage.md</a>. The registry is the source of truth, not this table.</p>
+</section>
 
-      <!-- Map -->
-      <main class="flex-1 relative">
-        <div id="map" class="absolute inset-0"></div>
-        <div id="filterPanel" class="hidden absolute top-4 left-4 bg-[#20262E]/95 backdrop-blur rounded-xl p-4 shadow-xl border border-[#687586]/40 z-[1000] w-64">
-          <h3 class="font-semibold mb-3">Filter by Type</h3>
-          <div id="filterOptions" class="space-y-2 text-sm"></div>
-          <button id="clearFilters" class="mt-3 text-xs text-[#B7E445] hover:underline">Clear all</button>
-        </div>
-      </main>
-    </div>
-  </div>
+<section class="section" id="about">
+<p class="eyebrow">ABOUT</p>
+<h2>Built for residents, families, and travelers.</h2>
+<p class="muted">TRACE turns authorized emergency dispatch communications, public safety records, and official alerts into accessible, geographically relevant information. It is designed for civilian awareness, not law enforcement operations or emergency dispatch. Inspired by Citizen's mobile-first safety experience, with TRACE's own graphite, electric lime, cloud white, slate, and amber identity. No Citizen branding, text, or code is used.</p>
+<div class="grid">
+<article class="panel"><h3>Residents</h3><p>Understand what is happening in your community, with source attribution and verification status.</p></article>
+<article class="panel"><h3>Families</h3><p>Consent-based family safety circles and shared areas of interest.</p></article>
+<article class="panel"><h3>Travelers</h3><p>Coverage resolves for your current region while traveling, rather than staying tied to home.</p></article>
+</div>
+</section>
 
-  <!-- Modals -->
-  <div id="modal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-[2000] p-4">
-    <div class="bg-[#20262E] rounded-xl p-6 max-w-md w-full border border-[#687586]/40">
-      <h3 id="modalTitle" class="text-lg font-semibold mb-4"></h3>
-      <div id="modalBody"></div>
-      <button id="modalClose" class="mt-4 w-full bg-[#2a323c] hover:bg-[#323a45] py-2 rounded-lg border border-[#687586]/30">Close</button>
-    </div>
-  </div>
+<section class="section" id="waitlist">
+<p class="eyebrow">COMING SOON</p>
+<h2>Join the waitlist.</h2>
+<p class="muted">The app is not published yet. App Store and Google Play links will appear here once the app is approved. Joining the waitlist below saves your email on this device only for now, because the waitlist backend is not connected yet. No account is created and no email is sent.</p>
+<form class="waitlist" id="waitlistForm">
+<label for="waitlistEmail" style="position:absolute;left:-9999px">Email</label>
+<input type="email" id="waitlistEmail" name="email" required maxlength="120" placeholder="you@example.com" autocomplete="email">
+<button class="button" type="submit">Join the waitlist</button>
+</form>
+<p id="waitlistStatus" role="status" class="muted"></p>
+</section>
 
-  <script src="app.js"></script>
+<section class="section">
+<h2>Frequently asked questions</h2>
+<details><summary>Is there a TRACE web app?</summary><p>No. TRACE is mobile-first. This website is marketing only. The earlier browser prototype is kept for development and testing only, and is not linked from this site.</p></details>
+<details><summary>When will the app be available?</summary><p>There is no published date yet. The app is in development, and store submission needs a backend, approved Broadcastify access, and Apple and Google developer accounts.</p></details>
+<details><summary>Does TRACE work outside Flint?</summary><p>Coverage varies by jurisdiction. See the coverage table above. Flint is the pilot region, not the permanent default.</p></details>
+<details><summary>Is TRACE an emergency service?</summary><p>No. Call 911 in an emergency.</p></details>
+<details><summary>What does TRACE do with my location?</summary><p>Location is used in the app, with your consent, to center the map and resolve coverage for your area. Precise location is not retained by default. See the privacy direction in docs/security.md.</p></details>
+</section>
+</main>
+<footer>
+TRACE · Public safety awareness · In an emergency, call 911.<br>
+<a href="website/product.html">Product</a> · <a href="docs/coverage.md">Coverage</a> · <a href="README.md">About this project</a>
+</footer>
+<script>
+(function(){
+var form=document.getElementById('waitlistForm'), status=document.getElementById('waitlistStatus');
+if(!form) return;
+form.addEventListener('submit', function(e){
+e.preventDefault();
+var email=document.getElementById('waitlistEmail').value.trim();
+if(!email) return;
+try{ localStorage.setItem('trace.waitlist.v1', JSON.stringify({email: email, savedAt: new Date().toISOString()})); }catch(err){}
+status.textContent='Saved on this device for ' + email + '. No account was created and no email was sent, because the waitlist backend is not connected yet.';
+form.reset();
+});
+})();
+</script>
 </body>
 </html>
