@@ -1,5 +1,13 @@
 # Changelog
 
+## Dec 10, 2026: Coverage wiring in the development prototype
+
+- `app.js`: `selectSystemForLocation` now delegates to `TraceCoverage.selectFeedForLocation` when `coverage.js` is loaded, with the built-in selection kept as fallback. Flint and Detroit resolve to the Washtenaw fallback, Washtenaw to its own system, and Chicago and Las Vegas to no verified feed.
+- `app.js`: `loadOpenMHzCalls` returns early with "No verified live feed for this area. Sample data only." when there is no verified feed, instead of polling with an empty system id.
+- `dev/index.html`: loads `coverage.js` before `app.js`.
+- `tests/wiring.test.js`: runs the real `app.js` and `coverage.js` in a vm with DOM stubs. Verified Dec 10, 2026: 6 tests passed, 0 failed, including the no-fetch guard for Chicago.
+- No live browser verification of the dev prototype is claimed. The marketing site is unchanged by this commit.
+
 ## Dec 10, 2026: Mobile-first direction, Citizen-inspired marketing site
 
 Locked by Miah Dec 10, 2026. TRACE is mobile-first, not a publicly accessible web application.

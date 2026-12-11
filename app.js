@@ -119,6 +119,27 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 }
 
 function selectSystemForLocation(lat, lng) {
+  // Delegate to the shared coverage registry (coverage.js, loaded
+  // before app.js in dev/index.html) when it is available. Flint
+  // resolves to the Washtenaw fallback, Chicago and Las Vegas to no
+  // verified feed. The built-in logic below is kept as fallback.
+  const tc = (typeof globalThis !== "undefined" && globalThis.TraceCoverage) || null;
+  if (tc && typeof tc.selectFeedForLocation === "function") {
+    try {
+      const feed = tc.selectFeedForLocation(lat, lng);
+      if (feed && feed.provider === "openmhz" && feed.shortName) {
+        const sys = OPENMHZ_SYSTEMS.find((s) => s.shortName === feed.shortName);
+        if (sys) {
+          return { ...sys, name: feed.isFallback ? `${sys.name} (fallback)` : sys.name, note: feed.reason };
+        }
+      }
+      if (feed && feed.provider === "none") {
+        return { shortName: "", name: "No verified live feed", lat, lng, note: feed.reason };
+      }
+    } catch (err) {
+      console.warn("TraceCoverage feed selection failed, using built-in selection:", err);
+    }
+  }
   if (lat > 42.8 && lat < 43.3 && lng > -84.1 && lng < -83.3) {
     return { ...OPENMHZ_SYSTEMS[0], name: "Washtenaw (Flint-area fallback)", note: "No public Genesee OpenMHz system" };
   }
@@ -303,6 +324,13 @@ function buildCallDescription(call) {
 
 async function loadOpenMHzCalls(isInitial = false) {
   const statusEl = document.querySelector("header p.text-xs");
+  // No verified feed for this area (Chicago, Las Vegas, and other
+  // uncovered regions resolve here via coverage.js). Do not poll
+  // with an empty system id; sample data stays on screen.
+  if (!activeSystem.shortName) {
+    if (statusEl) statusEl.textContent = "No verified live feed for this area. Sample data only.";
+    return;
+  }
   if (statusEl && isInitial) statusEl.textContent = `Loading recent calls from ${activeSystem.name}…`;
 
   // Prefer /calls/newer when we have a last timestamp; fall back to full list
